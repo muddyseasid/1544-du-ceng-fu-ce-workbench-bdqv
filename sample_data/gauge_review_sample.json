@@ -1,0 +1,33 @@
+{
+  "checks": [
+    {"gauge": "GM-2", "day": 87, "passed": true},
+    {"gauge": "GM-2", "day": 95, "passed": false},
+    {"gauge": "GM-5", "day": 88, "passed": true},
+    {"gauge": "GM-5", "day": 94, "passed": false},
+    {"gauge": "GM-7", "day": 90, "passed": true},
+    {"gauge": "GM-7", "day": 96, "passed": false},
+    {"gauge": "GM-9", "day": 93, "passed": true},
+    {"gauge": "GM-9", "day": 96, "passed": true}
+  ],
+  "signoffs": [
+    {"key": "PL-1253", "gauge": "GM-2", "tank": "补镀一槽", "day": 88, "reading": 3.60},
+    {"key": "PL-1256", "gauge": "GM-2", "tank": "补镀一槽", "day": 89, "reading": 3.55},
+    {"key": "PL-1262", "gauge": "GM-2", "tank": "补镀一槽", "day": 91, "reading": 2.40},
+    {"key": "PL-1254", "gauge": "GM-2", "tank": "滚镀一槽", "day": 88, "reading": 3.70},
+    {"key": "PL-1260", "gauge": "GM-2", "tank": "滚镀一槽", "day": 90, "reading": 3.50},
+    {"key": "PL-1258", "gauge": "GM-5", "tank": "吊镀二槽", "day": 89, "reading": 4.90},
+    {"key": "PL-1261", "gauge": "GM-5", "tank": "吊镀二槽", "day": 91, "reading": 4.80},
+    {"key": "PL-1257", "gauge": "GM-5", "tank": "滚镀二槽", "day": 89, "reading": 4.60},
+    {"key": "PL-1263", "gauge": "GM-5", "tank": "滚镀二槽", "day": 91, "reading": 4.10},
+    {"key": "PL-1264", "gauge": "GM-9", "tank": "吊镀二槽", "day": 92, "reading": 2.30},
+    {"key": "PL-1267", "gauge": "GM-9", "tank": "吊镀二槽", "day": 93, "reading": 3.60},
+    {"key": "PL-1265", "gauge": "GM-7", "tank": "补镀二槽", "day": 92, "reading": 3.10},
+    {"key": "PL-1272", "gauge": "GM-7", "tank": "滚镀一槽", "day": 95, "reading": 2.60}
+  ],
+  "remeasures": [
+    {"key": "PL-1253", "gauge": "GM-9", "day": 95, "value": 1.86},
+    {"key": "PL-1254", "gauge": "GM-9", "day": 95, "value": 3.42},
+    {"key": "PL-1256", "gauge": "GM-2", "day": 96, "value": 2.10},
+    {"key": "PL-1253", "gauge": "GM-9", "day": 96, "value": 1.90}
+  ]
+}

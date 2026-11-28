@@ -8,7 +8,7 @@ from flask import Flask, request, render_template
 from flask.views import MethodView
 from werkzeug.exceptions import BadRequest, UnsupportedMediaType, RequestEntityTooLarge
 
-from .pipeline import DISPLAY, MODULES, execute, open_fixture, preview
+from .pipeline import DISPLAY, MODULES, execute, open_fixture, preview, execute_review, preview_review
 
 app=Flask(__name__,static_folder='web/static',template_folder='web/templates')
 app.config['MAX_CONTENT_LENGTH']=1500000
@@ -31,6 +31,38 @@ def public_plan(payload):
     if 'records' not in payload:
         return preview(options.capacity,options.strategy)
     return execute(payload['records'],options.capacity,options.strategy,as_of=payload.get('as_of',96))
+
+
+def public_review(payload):
+    if not isinstance(payload,dict):
+        raise ValueError('须为 JSON 对象')
+    if payload.keys()-{'records','as_of','review'}:
+        raise ValueError('单据字段未登记')
+    if 'review' not in payload:
+        raise ValueError('缺少量具复核请求 review')
+    if 'records' in payload:
+        return execute_review(payload['records'],payload['review'],as_of=payload.get('as_of',96))
+    fixture=open_fixture()
+    return execute_review(fixture['records'],payload['review'],as_of=fixture['as_of'])
+
+
+class ReviewView(MethodView):
+    def get(self, key=None):
+        report=preview_review()
+        if key is None:
+            return report
+        for row in report['dispositions']:
+            if row['单号']==key:
+                return {**row,'run_id':report['run_id']}
+        return {'code':'UNKNOWN_RACK','message':'没有该挂具的复核处置'},404
+
+    def post(self):
+        try:
+            return public_review(request.get_json())
+        except (BadRequest,UnsupportedMediaType):
+            return {'code':'INVALID_JSON','message':'无法解析行业单据 JSON'},400
+        except ValueError as rejected:
+            return {'code':'INVALID_BATCH','message':str(rejected)},422
 
 
 class WorkbenchView(MethodView):
@@ -75,6 +107,9 @@ handler=WorkbenchView.as_view('workbench')
 app.add_url_rule('/api/platebath/overview',view_func=handler,methods=['GET'])
 app.add_url_rule('/api/platebath/stages/<stage>',view_func=handler,methods=['GET'])
 app.add_url_rule('/api/platebath/run',view_func=handler,methods=['POST'])
+review_handler=ReviewView.as_view('review')
+app.add_url_rule('/api/platebath/review',view_func=review_handler,methods=['GET','POST'])
+app.add_url_rule('/api/platebath/review/<key>',view_func=review_handler,methods=['GET'])
 
 
 def cli_evaluate(options):

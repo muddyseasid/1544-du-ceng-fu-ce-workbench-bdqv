@@ -1,4 +1,6 @@
 from dataclasses import replace
+from collections import Counter
+from hashlib import blake2s
 import json
 from pathlib import Path
 
@@ -10,9 +12,11 @@ from .gauge_bands import service as calibration_service
 from .solution_mix import service as monitor_service
 from .retest_bench import service as dispatch_service
 from .coating_disposition import service as audit_service
+from .gauge_review import service as review_service
 from .bath_lots import contracts as window_contract
 
 PRESET = Path(__file__).resolve().parents[2] / 'sample_data' / 'hanger_tickets_sample.json'
+REVIEW_PRESET = Path(__file__).resolve().parents[2] / 'sample_data' / 'gauge_review_sample.json'
 MODULES = (('hanger_tickets', '挂具批录入'),
  ('bath_lots', '槽液批窗'),
  ('deposit_factors', '浸镀因素'),
@@ -185,3 +189,65 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
 def preview(capacity=12, mode='balanced'):
     fixture = open_fixture()
     return execute(fixture['records'], capacity, mode, as_of=fixture['as_of'])
+
+
+def open_review_fixture(path=REVIEW_PRESET):
+    document = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(document, dict):
+        raise ValueError('复核样例须为 JSON 对象')
+    return document
+
+
+def execute_review(documents, review_document, *, as_of=96):
+    """量具失准复核: 在镀层签认上签出补测处置。
+
+    排查实绩先屏蔽再拟合, 避免标签泄漏; 拟合窗厚差回归树与独立校准区间
+    用于核查跨区读数偏移; 每挂的处置和依据可由工作台回查。
+    """
+    if type(as_of) is not int or as_of not in range(91, 3651):
+        raise ValueError('截至工日超出当前排班表')
+    if not isinstance(documents, (tuple, list)) or not 1 <= len(documents) <= 2500:
+        raise ValueError('需要 1 至 2500 份可识别单据')
+    case = review_service.parse_review(review_document)
+    intake = intake_service.load_samples(documents, as_of)
+    known = {entry.key for entry in intake.entries}
+    missing = sorted({item.key for item in case.signoffs} - known)
+    if missing:
+        raise ValueError('签认单号不在本班单据: ' + '、'.join(missing[:5]))
+    investigation = review_service.investigation_keys(case)
+    kept, masked = review_service.screen_fitting(intake.entries, investigation)
+    accepted = replace(intake, entries=kept)
+    calendar = replace(window_contract.WindowRule.standard(allow_censor=False), as_of=as_of)
+    history = cohort_service.build_windows(accepted.entries, calendar)
+    review_service.assert_no_leak(history, investigation)
+    cohort_service.model_inputs(history)
+    state = feature_service.fit_features(history.train)
+    prepared = feature_service.transform_windows(history, state)
+    kernel = model_service.fit_model(prepared.train, state.fingerprint)
+    predictions = {name: model_service.predict(kernel, points, state.fingerprint)
+                   for name, points in prepared.segments()}
+    fitted = calibration_service.prepare_verification(predictions['calibration'])
+    bands = {}
+    cohorts = {}
+    for name in ('train', 'calibration', 'replay', 'live'):
+        for assessment in calibration_service.validate_predictions(predictions[name], fitted):
+            bands[assessment.raw.key] = (assessment.lower, assessment.upper)
+            cohorts[assessment.raw.key] = assessment.raw.cohort
+    report = review_service.run_review(bands, cohorts, case)
+    payload = (audit_service.data_fingerprint(documents), review_document,
+               tuple((item.key, item.state, item.order) for item in report.dispositions))
+    run_id = blake2s(audit_service.emit_bytes(payload), digest_size=8).hexdigest()
+    tally = Counter(item.state for item in report.dispositions)
+    return {'run_id': run_id, 'as_of': as_of, 'feature_stamp': state.fingerprint,
+            'model': kernel.name, 'object_name': DISPLAY['object_name'], 'unit': DISPLAY['unit'],
+            'guard': {'排查实绩屏蔽单号': list(masked), '泄漏核查': '训练与校准窗未见排查实绩'},
+            'windows': review_service.window_evidence(report),
+            'orders': [order.evidence() for order in report.orders],
+            'ignored': list(report.ignored),
+            'summary': [{'处置': name, '单量': count} for name, count in sorted(tally.items())],
+            'dispositions': review_service.disposition_evidence(report)}
+
+
+def preview_review():
+    fixture = open_fixture()
+    return execute_review(fixture['records'], open_review_fixture(), as_of=fixture['as_of'])

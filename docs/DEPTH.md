@@ -16,6 +16,7 @@ AI/ML · 传统ML · 中型
 | M6 | 槽液变化 | 差异定位和外推审查 | `src/platebath/solution_mix/service.py` | `tests/test_solution_mix.py` |
 | M7 | 台面复测 | 硬规则与额度分配 | `src/platebath/retest_bench/service.py` | `tests/test_retest_bench.py` |
 | M8 | 镀层签认 | 单据及额度证据 | `src/platebath/coating_disposition/service.py` | `tests/test_coating_disposition.py` |
+| M9 | 量具失准复核 | 疑似时段裁定与补测处置 | `src/platebath/gauge_review/service.py` | `tests/test_gauge_review.py` |
 
 ## 深度登记
 
@@ -30,3 +31,7 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/platebath/gauge_bands/service.py` | `tests/test_gauge_bands.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/platebath/thickness_tree/service.py` | `tests/test_thickness_tree.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/platebath/thickness_tree/service.py` | `tests/test_thickness_tree.py::test_mismatched_model_input_version_fails` |
+| TRAP-61 | 失准时段内读数落在校准区间内 | 时段一经证实，区间内读数一并停用原签 | `src/platebath/gauge_review/service.py` | `tests/test_gauge_review.py::test_confirmed_window_suspends_in_interval_readings` |
+| TRAP-62 | 同槽合格量具同向偏 | 偏移可由槽液解释，单凭偏移不扣签 | `src/platebath/gauge_review/drift.py` | `tests/test_gauge_review.py::test_same_tank_qualified_gauge_same_direction_blocks_suspension` |
+| TRAP-63 | 排查实绩回传 | 屏蔽后再拟合，不进训练和校准 | `src/platebath/gauge_review/service.py` | `tests/test_gauge_review.py::test_investigation_actuals_never_enter_training_or_calibration` |
+| TRAP-64 | 补测结论后重试 | 补测单按挂具去重，不重复发单 | `src/platebath/gauge_review/service.py` | `tests/test_gauge_review.py::test_retry_does_not_duplicate_remeasure_orders` |
